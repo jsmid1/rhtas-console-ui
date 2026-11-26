@@ -1,0 +1,28 @@
+.system-health-service-detail .system-health-service-detail__eyebrow {
+  color: var(--pf-t--global--text--color--subtle);
+  font: inherit;
+  font-size: var(--pf-t--global--font--size--body--sm);
+  line-height: var(--pf-t--global--font--line-height--body);
+}
+
+.system-health-service-detail .system-health-service-detail__section-title {
+  color: var(--pf-t--global--text--color--subtle);
+  font-family: var(--pf-t--global--font--family--body);
+  font-size: var(--pf-t--global--font--size--body--sm);
+  font-weight: 500;
+  line-height: var(--pf-t--global--font--line-height--body);
+}
+
+.system-health-service-detail h3 {
+  font-weight: 500;
+}
+
+.system-health-service-detail__endpoint {
+  margin-top: var(--pf-t--global--spacer--xs);
+  padding: var(--pf-t--global--spacer--xs) var(--pf-t--global--spacer--sm);
+  border-radius: var(--pf-t--global--border--radius--small);
+  background: var(--pf-t--global--background--color--secondary--default);
+  font-family: var(--pf-t--global--font--family--mono);
+  font-size: var(--pf-t--global--font--size--body--sm);
+  overflow-wrap: anywhere;
+}
