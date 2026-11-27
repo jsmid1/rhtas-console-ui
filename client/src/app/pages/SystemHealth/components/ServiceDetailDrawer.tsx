@@ -1,4 +1,4 @@
-import type { ServiceHealth } from "@app/client";
+import type { ProbeSample, ServiceHealth } from "@app/client";
 import { PageDrawerContent } from "@app/components/PageDrawerContext";
 import {
   Alert,
@@ -16,6 +16,7 @@ import {
 } from "@patternfly/react-core";
 import { useMemo } from "react";
 import { ExclamationCircleIcon } from "@patternfly/react-icons";
+import { ServiceProbeHistory } from "./ServiceProbeHistory";
 import { StatusDot } from "./StatusDot";
 import { formatRelativeTime, statusLabel, statusToSeverity, type ServiceStatus } from "../utils";
 import "./ServiceDetailDrawer.css";
@@ -34,6 +35,11 @@ interface ServiceDetailDrawerProps {
   onClose: () => void;
   isLoading?: boolean;
   fetchError?: unknown;
+  history?: ProbeSample[];
+  historyUpdatedAt?: string | null;
+  historyWindowSeconds?: number;
+  isFetchingHistory?: boolean;
+  historyError?: unknown;
 }
 
 const serviceImpact: Record<ServiceDetailInfo["id"], string> = {
@@ -81,6 +87,11 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   onClose,
   isLoading = false,
   fetchError,
+  history,
+  historyUpdatedAt,
+  historyWindowSeconds,
+  isFetchingHistory = false,
+  historyError,
 }) => {
   const statusSummary = service ? serviceStatusSummary(service) : undefined;
   const drawerPanelContentProps = useMemo<Partial<DrawerPanelContentProps>>(
@@ -178,6 +189,16 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                   </section>
                 </StackItem>
               )}
+              <StackItem>
+                <ServiceProbeHistory
+                  serviceName={service.name}
+                  samples={history}
+                  updatedAt={historyUpdatedAt}
+                  windowSeconds={historyWindowSeconds}
+                  isFetching={isFetchingHistory}
+                  fetchError={historyError}
+                />
+              </StackItem>
             </>
           )}
         </Stack>
