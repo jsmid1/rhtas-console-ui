@@ -1,0 +1,45 @@
+.system-health-service-card {
+  --pf-v6-c-card--BorderColor: var(--pf-t--global--border--color--control--default);
+  width: 100%;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+}
+
+button.system-health-service-card {
+  cursor: pointer;
+}
+
+button.system-health-service-card:hover {
+  --pf-v6-c-card--BorderColor: var(--pf-t--global--border--color--hover);
+}
+
+.system-health-service-card--selected {
+  --pf-v6-c-card--BorderColor: var(--pf-t--global--border--color--clicked);
+  --pf-v6-c-card--BorderWidth: var(--pf-t--global--border--width--box--clicked);
+}
+
+button.system-health-service-card:focus-visible {
+  outline: var(--pf-t--global--border--width--strong) solid var(--pf-t--global--border--color--clicked);
+  outline-offset: var(--pf-t--global--spacer--xs);
+}
+
+.system-health-service-card__name {
+  display: flex;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  font-weight: 500;
+}
+
+.system-health-service-card__status {
+  display: block;
+  margin-top: var(--pf-t--global--spacer--sm);
+}
+
+.system-health-service-card__summary {
+  display: block;
+  margin-top: var(--pf-t--global--spacer--md);
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--body--sm);
+}

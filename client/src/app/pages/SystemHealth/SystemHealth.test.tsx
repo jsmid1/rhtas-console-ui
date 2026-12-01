@@ -1,10 +1,13 @@
 import { AxiosError } from "axios";
 import type { Error as ApiError, ServiceHealth, SystemHealthResponse } from "@app/client";
 import { systemHealthMock } from "@app/queries/mocks/system-health";
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
+import { PageContentWithDrawerProvider } from "@app/components/PageDrawerContext";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SystemHealth } from "./SystemHealth";
+
+const render = (ui: React.ReactNode) => rtlRender(ui, { wrapper: PageContentWithDrawerProvider });
 
 vi.mock("@app/components/DocumentMetadata", () => ({
   DocumentMetadata: () => null,
@@ -98,14 +101,14 @@ describe("SystemHealth", () => {
     expect(screen.getByText(/^Last checked /)).toBeInTheDocument();
     expect(screen.queryByLabelText("Cosign status")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Securesign status")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Fulcio status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("Rekor status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("TUF status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("CT log status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("Trillian status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("TSA status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("TSA status")).toHaveTextContent("p95 304ms · 0.0% errors");
-    expect(screen.getByLabelText("Fulcio status").parentElement).toHaveClass("pf-m-4-col-on-lg");
+    expect(screen.getByLabelText(/^Fulcio status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^Rekor status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^TUF status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^CT log status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^Trillian status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^TSA status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^TSA status: /)).toHaveTextContent("p95 304ms · 0.0% errors");
+    expect(screen.getByLabelText(/^Fulcio status: /).parentElement).toHaveClass("pf-m-4-col-on-lg");
     expect(screen.queryByText("Overall signing system")).not.toBeInTheDocument();
     expect(screen.queryByText(/mock data/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Error rate/i })).not.toBeInTheDocument();
@@ -117,9 +120,9 @@ describe("SystemHealth", () => {
   test("renders live probe details for actively probed services", () => {
     render(<SystemHealth />);
 
-    expect(within(screen.getByLabelText("Fulcio status")).getByText("p95 92ms · 0.0% errors")).toBeInTheDocument();
-    expect(within(screen.getByLabelText("Rekor status")).getByText("p95 210ms · 0.0% errors")).toBeInTheDocument();
-    expect(within(screen.getByLabelText("TUF status")).getByText("p95 110ms · 0.0% errors")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^Fulcio status: /)).getByText("p95 92ms · 0.0% errors")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^Rekor status: /)).getByText("p95 210ms · 0.0% errors")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^TUF status: /)).getByText("p95 110ms · 0.0% errors")).toBeInTheDocument();
   });
 
   test("does not render a positive error rate as zero", () => {
@@ -127,7 +130,57 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(within(screen.getByLabelText("Rekor status")).getByText("p95 210ms · <0.1% errors")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^Rekor status: /)).getByText("p95 210ms · <0.1% errors")).toBeInTheDocument();
+  });
+
+  test("opens the service-detail drawer when a service card is selected", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Fulcio status: / }));
+
+    const drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).getByRole("heading", { name: "Fulcio" })).toBeInTheDocument();
+    expect(within(drawer).getByText("Healthy")).toBeInTheDocument();
+    expect(within(drawer).queryByRole("heading", { name: "Failing checks" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("No failing checks")).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("button", { name: "Probe details" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Probe count")).not.toBeInTheDocument();
+  });
+
+  test("closes the service-detail drawer from the close button", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
+
+    expect(screen.queryByRole("dialog", { name: "Service details" })).not.toBeInTheDocument();
+  });
+
+  test("closes the service-detail drawer with Escape", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^TUF status: / }));
+    const drawer = screen.getByRole("dialog", { name: "Service details" });
+    fireEvent.keyDown(drawer, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog", { name: "Service details" })).not.toBeInTheDocument();
+  });
+
+  test("omits HTTP-only details for a condition-derived service", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^CT log status: / }));
+
+    const drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).getByRole("heading", { name: "CT log" })).toBeInTheDocument();
+    expect(within(drawer).queryByText("Endpoint")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("p50 latency")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("p95 latency")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Mean latency")).not.toBeInTheDocument();
   });
 
   test("derives a degraded state from an unhealthy visible component", () => {
@@ -136,7 +189,7 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(within(screen.getByLabelText("Fulcio status")).getByText("Down")).toBeInTheDocument();
+    expect(within(screen.getByLabelText(/^Fulcio status: /)).getByText("Down")).toBeInTheDocument();
     expect(screen.getByText("Degraded — some signing services need attention")).toBeInTheDocument();
     expect(screen.getByText("Affected services: Fulcio.")).toBeInTheDocument();
   });
@@ -154,8 +207,8 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(screen.getByLabelText("Fulcio status")).toHaveTextContent("Healthy");
-    expect(screen.getByLabelText("Rekor status")).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^Fulcio status: /)).toHaveTextContent("Healthy");
+    expect(screen.getByLabelText(/^Rekor status: /)).toHaveTextContent("Healthy");
     expect(screen.queryByText("Degraded — some signing services need attention")).not.toBeInTheDocument();
   });
 
@@ -167,7 +220,7 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(screen.getByLabelText("Fulcio status")).toHaveTextContent("Unknown");
+    expect(screen.getByLabelText(/^Fulcio status: /)).toHaveTextContent("Unknown");
     expect(screen.getByText("Degraded — some signing services need attention")).toBeInTheDocument();
     expect(screen.getByText("Status unavailable: Fulcio.")).toBeInTheDocument();
   });
@@ -177,7 +230,7 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(screen.getByLabelText("Fulcio status")).toHaveTextContent("Unknown");
+    expect(screen.getByLabelText(/^Fulcio status: /)).toHaveTextContent("Unknown");
     expect(screen.getByText("Status unavailable — unable to determine signing pipeline health")).toBeInTheDocument();
   });
 
@@ -187,7 +240,7 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(screen.getByLabelText("Fulcio status")).toHaveTextContent("Unknown");
+    expect(screen.getByLabelText(/^Fulcio status: /)).toHaveTextContent("Unknown");
     expect(screen.getByText("Status unavailable — unable to determine signing pipeline health")).toBeInTheDocument();
   });
 
@@ -319,7 +372,7 @@ describe("SystemHealth", () => {
 
     render(<SystemHealth />);
 
-    expect(screen.getByLabelText("Fulcio status")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Fulcio status: /)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Refresh/i })).toBeDisabled();
   });
 
@@ -357,7 +410,7 @@ describe("SystemHealth", () => {
     expect(screen.getByText("Unable to refresh system health")).toBeInTheDocument();
     expect(screen.getByText("Refresh failed")).toBeInTheDocument();
     expect(screen.queryByText("Dashboard online")).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Fulcio status")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Fulcio status: /)).toBeInTheDocument();
   });
 
   test("marks the dashboard refresh as failed when trust data fails", () => {
