@@ -139,6 +139,9 @@ export const SystemHealth: React.FC = () => {
       historyWindowSeconds={historyData?.windowSeconds}
       isFetchingHistory={isLoadingHistory || isFetchingHistory}
       historyError={historyError}
+      certificates={certificates?.data}
+      isFetchingCertificates={isFetchingCertificates}
+      certificatesError={certificatesFetchError}
     >
       <>
         <DocumentMetadata title="System Health" />

@@ -1,6 +1,7 @@
 import { AxiosError } from "axios";
 import type { Error as ApiError, ServiceHealth, SystemHealthResponse } from "@app/client";
 import { systemHealthHistoryMock, systemHealthMetricsAvailableMock, systemHealthMock } from "@app/queries/mocks/system-health";
+import { trustTargetCertificatesMock } from "@app/queries/mocks/trust.mock";
 import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { PageContentWithDrawerProvider } from "@app/components/PageDrawerContext";
 import userEvent from "@testing-library/user-event";
@@ -187,6 +188,27 @@ describe("SystemHealth", () => {
     expect(within(drawer).getByRole("grid", { name: "Rekor probe history" })).toBeInTheDocument();
     expect(within(drawer).getByText("208ms")).toBeInTheDocument();
     expect(within(drawer).getAllByText("HTTP probe").length).toBeGreaterThan(0);
+  });
+
+  test("shows trust target certificates only for Fulcio without inventing checks or actions", async () => {
+    const user = userEvent.setup();
+    setTrustQueryState({ certificates: trustTargetCertificatesMock });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Fulcio status: / }));
+    let drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).getByRole("heading", { name: "Trusted Fulcio certificates" })).toBeInTheDocument();
+    expect(within(drawer).getByText("fulcio_v1.crt.pem")).toBeInTheDocument();
+    expect(within(drawer).queryByText("CT log inclusion")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Failing checks")).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("button", { name: /Re-run probe|View logs|Open runbook/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).queryByRole("heading", { name: "Trusted Fulcio certificates" })).not.toBeInTheDocument();
   });
 
   test("closes the service-detail drawer from the close button", async () => {

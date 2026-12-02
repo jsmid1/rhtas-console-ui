@@ -1,0 +1,37 @@
+.fulcio-certificates__description {
+  display: block;
+  color: var(--pf-t--global--text--color--subtle);
+  margin-top: var(--pf-t--global--spacer--xs);
+}
+
+.fulcio-certificates__list {
+  list-style: none;
+  margin: var(--pf-t--global--spacer--xs) 0 0;
+  padding: 0 var(--pf-t--global--spacer--sm);
+  border-radius: var(--pf-t--global--border--radius--small);
+  background: var(--pf-t--global--background--color--secondary--default);
+}
+
+.fulcio-certificates__item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--pf-t--global--spacer--sm);
+  padding: var(--pf-t--global--spacer--sm) 0;
+}
+
+.fulcio-certificates__item + .fulcio-certificates__item {
+  border-top: 1px solid var(--pf-t--global--border--color--default);
+}
+
+.fulcio-certificates__target {
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--body--sm);
+  overflow-wrap: anywhere;
+}
+
+.fulcio-certificates__status {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
