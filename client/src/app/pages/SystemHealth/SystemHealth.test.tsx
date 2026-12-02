@@ -1,6 +1,6 @@
 import { AxiosError } from "axios";
 import type { Error as ApiError, ServiceHealth, SystemHealthResponse } from "@app/client";
-import { systemHealthMock } from "@app/queries/mocks/system-health";
+import { systemHealthMetricsAvailableMock, systemHealthMock } from "@app/queries/mocks/system-health";
 import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { PageContentWithDrawerProvider } from "@app/components/PageDrawerContext";
 import userEvent from "@testing-library/user-event";
@@ -111,7 +111,8 @@ describe("SystemHealth", () => {
     expect(screen.getByLabelText(/^Fulcio status: /).parentElement).toHaveClass("pf-m-4-col-on-lg");
     expect(screen.queryByText("Overall signing system")).not.toBeInTheDocument();
     expect(screen.queryByText(/mock data/i)).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: /Error rate/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Error rate · last 1h" })).toBeInTheDocument();
+    expect(screen.getByText("Prometheus metrics are not configured")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Incident timeline/i })).not.toBeInTheDocument();
     expect(screen.getByText("Expiring trust assets")).toBeInTheDocument();
     expect(screen.getByText("No expiry warnings")).toBeInTheDocument();
@@ -146,6 +147,16 @@ describe("SystemHealth", () => {
     expect(within(drawer).queryByText("No failing checks")).not.toBeInTheDocument();
     expect(within(drawer).queryByRole("button", { name: "Probe details" })).not.toBeInTheDocument();
     expect(within(drawer).queryByText("Probe count")).not.toBeInTheDocument();
+  });
+
+  test("renders live signing metrics when Prometheus data is available", () => {
+    setQueryState({}, systemHealthMetricsAvailableMock);
+
+    render(<SystemHealth />);
+
+    expect(screen.getByRole("heading", { name: "Error rate · last 1h" })).toBeInTheDocument();
+    expect(screen.getByText("39.1%")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Signing activity · last 1h" })).not.toBeInTheDocument();
   });
 
   test("closes the service-detail drawer from the close button", async () => {

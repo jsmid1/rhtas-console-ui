@@ -1,0 +1,40 @@
+.system-health-error-rate__tile {
+  background: var(--pf-t--global--background--color--secondary--default);
+  border-radius: var(--pf-t--global--border--radius--small);
+  padding: var(--pf-t--global--spacer--sm);
+}
+
+.system-health-error-rate .pf-v6-c-card__title-text,
+.system-health-error-rate .system-health-error-rate__tile .pf-v6-c-title {
+  font-weight: 500;
+}
+
+.system-health-error-rate__tile small {
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.system-health-error-rate .system-health-error-rate__attention {
+  color: var(--pf-t--global--color--status--danger--default);
+}
+
+.system-health-error-rate__breakdown {
+  margin: 0;
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.system-health-error-rate__row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--pf-t--global--spacer--sm);
+  padding: var(--pf-t--global--spacer--xs) 0;
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.system-health-error-rate__row + .system-health-error-rate__row {
+  border-top: 1px solid var(--pf-t--global--border--color--default);
+}
+
+.system-health-error-rate__row dd {
+  margin: 0;
+  text-align: right;
+}

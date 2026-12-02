@@ -7,7 +7,6 @@ import {
   CardBody,
   CardTitle,
   Content,
-  Divider,
   EmptyState,
   EmptyStateBody,
   EmptyStateVariant,
@@ -18,8 +17,8 @@ import {
   Stack,
   StackItem,
 } from "@patternfly/react-core";
-import { Fragment } from "react";
 import { formatRelativeTime } from "../utils";
+import "./ExpiringTrustAssets.css";
 
 interface ExpiringTrustAsset {
   id: string;
@@ -165,7 +164,6 @@ export const ExpiringTrustAssets: React.FC<ExpiringTrustAssetsProps> = ({
 }) => {
   const assets = getExpiringTrustAssets(certificates, metadataInfo);
   const expiredCount = assets.filter(({ status }) => status === "expired").length;
-  const needsAttention = assets.some(({ status }) => status !== "active");
   const certificatesHaveData = certificates !== undefined;
   const metadataHaveData = metadataInfo != null;
   const isInitialLoading =
@@ -191,46 +189,45 @@ export const ExpiringTrustAssets: React.FC<ExpiringTrustAssetsProps> = ({
         </Flex>
       </CardTitle>
       <CardBody>
-        {isInitialLoading ? (
-          <Bullseye>
-            <Spinner aria-label="Loading expiry warnings" />
-          </Bullseye>
-        ) : unavailableSources === 2 ? (
-          <Alert isInline variant="warning" title="Unable to load expiry warnings">
-            Certificate and metadata expiry information is currently unavailable.
-          </Alert>
-        ) : (
-          <Stack hasGutter>
-            {hasStaleData && (
-              <StackItem>
-                <Alert isInline variant="warning" title="Unable to refresh expiry information">
-                  Showing the last available trust data.
-                </Alert>
-              </StackItem>
-            )}
-            {unavailableSources === 1 && (
-              <StackItem>
-                <Alert isInline variant="warning" title="Some expiry information unavailable">
-                  Showing warnings from available trust sources.
-                </Alert>
-              </StackItem>
-            )}
-            {assets.length > 0 ? (
-              <StackItem>
-                <Stack
-                  component="ul"
-                  hasGutter
-                  aria-label="Expiring trust assets"
-                  style={{ listStyle: "none", margin: 0, padding: 0 }}
-                >
-                  {assets.map((asset, index) => (
-                    <Fragment key={asset.id}>
-                      <StackItem component="li">
+        <Stack hasGutter className="expiring-trust-assets__content">
+          {isInitialLoading ? (
+            <StackItem>
+              <Bullseye>
+                <Spinner aria-label="Loading expiry warnings" />
+              </Bullseye>
+            </StackItem>
+          ) : unavailableSources === 2 ? (
+            <StackItem>
+              <Alert isInline variant="warning" title="Unable to load expiry warnings">
+                Certificate and metadata expiry information is currently unavailable.
+              </Alert>
+            </StackItem>
+          ) : (
+            <>
+              {hasStaleData && (
+                <StackItem>
+                  <Alert isInline variant="warning" title="Unable to refresh expiry information">
+                    Showing the last available trust data.
+                  </Alert>
+                </StackItem>
+              )}
+              {unavailableSources === 1 && (
+                <StackItem>
+                  <Alert isInline variant="warning" title="Some expiry information unavailable">
+                    Showing warnings from available trust sources.
+                  </Alert>
+                </StackItem>
+              )}
+              {assets.length > 0 ? (
+                <StackItem>
+                  <ul className="expiring-trust-assets__list" aria-label="Expiring trust assets" tabIndex={0}>
+                    {assets.map((asset) => (
+                      <li className="expiring-trust-assets__item" key={asset.id}>
                         <Flex
                           justifyContent={{ default: "justifyContentSpaceBetween" }}
                           alignItems={{ default: "alignItemsCenter" }}
                         >
-                          <FlexItem>
+                          <FlexItem className="expiring-trust-assets__identity">
                             <Content component="p">{asset.name}</Content>
                             <Content component="small" style={{ color: "var(--pf-t--global--text--color--subtle)" }}>
                               {asset.description
@@ -254,41 +251,34 @@ export const ExpiringTrustAssets: React.FC<ExpiringTrustAssetsProps> = ({
                             </Content>
                           </FlexItem>
                         </Flex>
-                      </StackItem>
-                      {index < assets.length - 1 && (
-                        <StackItem component="li" aria-hidden="true">
-                          <Divider />
-                        </StackItem>
-                      )}
-                    </Fragment>
-                  ))}
-                </Stack>
-              </StackItem>
-            ) : unavailableSources === 1 ? (
-              <StackItem>
-                <Content component="small">No expiry warnings found in available data.</Content>
-              </StackItem>
-            ) : (
-              <StackItem>
-                <EmptyState
-                  variant={EmptyStateVariant.sm}
-                  titleText="No expiry warnings"
-                  headingLevel="h3"
-                  status="success"
-                >
-                  <EmptyStateBody>No trust assets with expiry information are currently available.</EmptyStateBody>
-                </EmptyState>
-              </StackItem>
-            )}
-            {needsAttention && (
-              <StackItem>
-                <Content component="a" href={RENEWAL_RUNBOOK_URL} target="_blank" rel="noopener noreferrer">
-                  Renewal runbook →
-                </Content>
-              </StackItem>
-            )}
-          </Stack>
-        )}
+                      </li>
+                    ))}
+                  </ul>
+                </StackItem>
+              ) : unavailableSources === 1 ? (
+                <StackItem>
+                  <Content component="small">No expiry warnings found in available data.</Content>
+                </StackItem>
+              ) : (
+                <StackItem>
+                  <EmptyState
+                    variant={EmptyStateVariant.sm}
+                    titleText="No expiry warnings"
+                    headingLevel="h3"
+                    status="success"
+                  >
+                    <EmptyStateBody>No trust assets with expiry information are currently available.</EmptyStateBody>
+                  </EmptyState>
+                </StackItem>
+              )}
+            </>
+          )}
+          <StackItem>
+            <Content component="a" href={RENEWAL_RUNBOOK_URL} target="_blank" rel="noopener noreferrer">
+              Renewal runbook →
+            </Content>
+          </StackItem>
+        </Stack>
       </CardBody>
     </Card>
   );
