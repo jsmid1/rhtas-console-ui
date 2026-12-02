@@ -162,6 +162,16 @@ describe("ExpiringTrustAssets", () => {
     ]);
   });
 
+  test("handles older certificate responses with missing role and serial without duplicate keys", () => {
+    const legacy = certificate({ role: undefined, serialNumber: undefined, chainIndex: undefined });
+    const assets = getExpiringTrustAssets([legacy, legacy], undefined, Date.parse("2026-11-03T10:00:00Z"));
+
+    expect(assets).toHaveLength(2);
+    expect(assets[0].id).not.toBe(assets[1].id);
+    expect(assets[0].description).toBeUndefined();
+    expect(assets[1].description).toBeUndefined();
+  });
+
   test("shows expired count, asset identity, expiry date, and urgency", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-07-02T00:00:00Z"));

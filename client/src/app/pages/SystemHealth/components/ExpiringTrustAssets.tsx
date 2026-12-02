@@ -93,7 +93,13 @@ export const getExpiringTrustAssets = (
           certificate.subject,
         ].join("-"),
         name: certificate.target,
-        description: `${certificate.role} certificate · serial ${certificate.serialNumber}`,
+        description:
+          [
+            certificate.role && certificate.role !== "unknown" ? `${certificate.role} certificate` : undefined,
+            certificate.serialNumber ? `serial ${certificate.serialNumber}` : undefined,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined,
         status,
         expires: certificate.certExpiration,
       },
@@ -116,11 +122,17 @@ export const getExpiringTrustAssets = (
     ];
   });
 
-  return [...certificateAssets, ...metadataAssets].sort((first, second) => {
+  const sorted = [...certificateAssets, ...metadataAssets].sort((first, second) => {
     const statusOrder = { expired: 0, expiring: 1, active: 2 };
     if (first.status !== second.status) return statusOrder[first.status] - statusOrder[second.status];
     const expirationDifference = expirationTimestamp(first.expires) - expirationTimestamp(second.expires);
     return expirationDifference || first.name.localeCompare(second.name);
+  });
+  const occurrences = new Map<string, number>();
+  return sorted.map((asset) => {
+    const occurrence = occurrences.get(asset.id) ?? 0;
+    occurrences.set(asset.id, occurrence + 1);
+    return occurrence === 0 ? asset : { ...asset, id: `${asset.id}-duplicate-${occurrence}` };
   });
 };
 

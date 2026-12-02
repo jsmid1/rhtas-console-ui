@@ -1,0 +1,100 @@
+import type { CertificateInfo } from "@app/client";
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, test, vi } from "vitest";
+import { FulcioCertificates } from "./FulcioCertificates";
+
+const certificate: CertificateInfo = {
+  type: "Fulcio",
+  target: "fulcio.crt.pem",
+  subject: "CN=Fulcio",
+  issuer: "CN=Fulcio",
+  status: "active",
+  certExpiration: "2031-01-01T00:00:00Z",
+  pem: "certificate",
+  role: "root",
+  chainIndex: 0,
+  isCA: true,
+  serialNumber: "01",
+};
+
+describe("FulcioCertificates", () => {
+  test("renders multiple trust targets with their API roles and excludes other services", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    try {
+      render(
+        <FulcioCertificates
+          isFetching={false}
+          certificates={[
+            certificate,
+            { ...certificate, target: "intermediate.pem", role: "intermediate", serialNumber: "02" },
+            { ...certificate, target: "leaf.pem", role: "leaf", serialNumber: "03" },
+            { ...certificate, type: "TSA", target: "tsa.pem" },
+          ]}
+        />,
+      );
+
+      const list = screen.getByRole("list");
+      expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+      expect(within(list).getByText("Root certificate")).toBeInTheDocument();
+      expect(within(list).getByText("Intermediate certificate")).toBeInTheDocument();
+      expect(within(list).getByText("Leaf certificate")).toBeInTheDocument();
+      expect(within(list).getAllByText(/Active · .* left/)).toHaveLength(3);
+      expect(screen.queryByText("tsa.pem")).not.toBeInTheDocument();
+      expect(screen.getByText(/may not represent the active service chain/)).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test("handles legacy responses without role data and preserves duplicate certificates", () => {
+    const legacy = {
+      ...certificate,
+      role: undefined,
+      serialNumber: undefined,
+      chainIndex: undefined,
+    } as unknown as CertificateInfo;
+    render(<FulcioCertificates isFetching={false} certificates={[legacy, legacy]} />);
+    expect(screen.getAllByText("Certificate")).toHaveLength(2);
+    expect(screen.queryByText("Root certificate")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["pending", "Pending"],
+    ["revoked", "Revoked"],
+    ["expired", "Expired"],
+    ["expiring", /Expiring · .* left/],
+  ] as const)("shows %s without describing it as active", (status, label) => {
+    render(<FulcioCertificates isFetching={false} certificates={[{ ...certificate, status }]} />);
+    expect(screen.getByText(label)).toBeInTheDocument();
+    expect(screen.queryByText(/^Active/)).not.toBeInTheDocument();
+  });
+
+  test("handles invalid and elapsed expiry dates without claiming they are valid", () => {
+    render(
+      <FulcioCertificates
+        isFetching={false}
+        certificates={[
+          { ...certificate, target: "invalid", certExpiration: "not a date" },
+          { ...certificate, target: "elapsed", certExpiration: "2000-01-01T00:00:00Z" },
+          { ...certificate, target: "unknown", status: "unknown" as CertificateInfo["status"] },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Active · expiry unavailable")).toBeInTheDocument();
+    expect(screen.getByText("Expired")).toBeInTheDocument();
+    expect(screen.getByText("Status unavailable")).toBeInTheDocument();
+  });
+
+  test("shows loading, unavailable, empty, and stale states", () => {
+    const { rerender } = render(<FulcioCertificates isFetching />);
+    expect(screen.getByLabelText("Loading trusted Fulcio certificates")).toBeInTheDocument();
+    rerender(<FulcioCertificates isFetching={false} fetchError={new Error("offline")} />);
+    expect(screen.getByText("Unable to load trusted Fulcio certificates")).toBeInTheDocument();
+    rerender(<FulcioCertificates isFetching={false} certificates={[]} />);
+    expect(screen.getByText("No Fulcio certificates found in the configured trust targets.")).toBeInTheDocument();
+    rerender(<FulcioCertificates isFetching={false} certificates={[certificate]} fetchError={new Error("offline")} />);
+    expect(screen.getByText("Unable to refresh trusted Fulcio certificates")).toBeInTheDocument();
+    expect(screen.getByText("fulcio.crt.pem")).toBeInTheDocument();
+  });
+});

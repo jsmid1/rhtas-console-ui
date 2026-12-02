@@ -1,4 +1,4 @@
-import type { ProbeSample, ServiceHealth } from "@app/client";
+import type { CertificateInfo, ProbeSample, ServiceHealth } from "@app/client";
 import { PageDrawerContent } from "@app/components/PageDrawerContext";
 import {
   Alert,
@@ -17,6 +17,7 @@ import {
 import { useMemo } from "react";
 import { ExclamationCircleIcon } from "@patternfly/react-icons";
 import { ServiceProbeHistory } from "./ServiceProbeHistory";
+import { FulcioCertificates } from "./FulcioCertificates";
 import { StatusDot } from "./StatusDot";
 import { formatRelativeTime, statusLabel, statusToSeverity, type ServiceStatus } from "../utils";
 import "./ServiceDetailDrawer.css";
@@ -40,6 +41,9 @@ interface ServiceDetailDrawerProps {
   historyWindowSeconds?: number;
   isFetchingHistory?: boolean;
   historyError?: unknown;
+  certificates?: CertificateInfo[];
+  isFetchingCertificates?: boolean;
+  certificatesError?: unknown;
 }
 
 const serviceImpact: Record<ServiceDetailInfo["id"], string> = {
@@ -92,6 +96,9 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   historyWindowSeconds,
   isFetchingHistory = false,
   historyError,
+  certificates,
+  isFetchingCertificates = false,
+  certificatesError,
 }) => {
   const statusSummary = service ? serviceStatusSummary(service) : undefined;
   const drawerPanelContentProps = useMemo<Partial<DrawerPanelContentProps>>(
@@ -199,6 +206,15 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                   fetchError={historyError}
                 />
               </StackItem>
+              {service.id === "fulcio" && (
+                <StackItem>
+                  <FulcioCertificates
+                    certificates={certificates}
+                    isFetching={isFetchingCertificates}
+                    fetchError={certificatesError}
+                  />
+                </StackItem>
+              )}
             </>
           )}
         </Stack>
