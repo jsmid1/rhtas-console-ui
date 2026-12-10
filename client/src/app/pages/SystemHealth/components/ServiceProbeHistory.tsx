@@ -84,11 +84,20 @@ export const ServiceProbeHistory: React.FC<ServiceProbeHistoryProps> = ({
 }) => {
   const hasSamples = Boolean(samples?.length);
   const chart = samples?.length ? getHistoryChart(samples, updatedAt, windowSeconds) : undefined;
+  const occurrences = new Map<string, number>();
+  const rows = samples?.map((sample) => {
+    const identity = JSON.stringify(sample);
+    const occurrence = occurrences.get(identity) ?? 0;
+    occurrences.set(identity, occurrence + 1);
+    return { sample, key: `${identity}-${occurrence}` };
+  });
 
   if (isFetching && !hasSamples) {
     return (
       <section aria-label={`${serviceName} probe history`}>
-        <Title headingLevel="h3">Probe history</Title>
+        <Title headingLevel="h4" className="system-health-service-detail__section-title">
+          Probe history
+        </Title>
         <Spinner aria-label={`Loading ${serviceName} probe history`} />
       </section>
     );
@@ -97,7 +106,9 @@ export const ServiceProbeHistory: React.FC<ServiceProbeHistoryProps> = ({
   if (!hasSamples) {
     return (
       <section aria-label={`${serviceName} probe history`}>
-        <Title headingLevel="h3">Probe history</Title>
+        <Title headingLevel="h4" className="system-health-service-detail__section-title">
+          Probe history
+        </Title>
         {fetchError ? (
           <Alert variant="danger" title="Unable to load probe history">
             The probe history could not be retrieved. Try refreshing System Health.
@@ -106,7 +117,7 @@ export const ServiceProbeHistory: React.FC<ServiceProbeHistoryProps> = ({
           <EmptyState
             variant={EmptyStateVariant.sm}
             titleText="No probe history available"
-            headingLevel="h4"
+            headingLevel="h5"
             icon={ExclamationCircleIcon}
           >
             <EmptyStateBody>No retained probe samples are available for this service.</EmptyStateBody>
@@ -118,7 +129,7 @@ export const ServiceProbeHistory: React.FC<ServiceProbeHistoryProps> = ({
 
   return (
     <section aria-label={`${serviceName} probe history`}>
-      <Title headingLevel="h3" className="service-probe-history__heading">
+      <Title headingLevel="h4" className="system-health-service-detail__section-title">
         {windowLabel(windowSeconds)}
       </Title>
       {Boolean(fetchError) && (
@@ -161,8 +172,8 @@ export const ServiceProbeHistory: React.FC<ServiceProbeHistoryProps> = ({
             </Tr>
           </Thead>
           <Tbody>
-            {samples?.map((sample) => (
-              <Tr key={sample.timestamp}>
+            {rows?.map(({ sample, key }) => (
+              <Tr key={key}>
                 <Td dataLabel="Time">
                   <time dateTime={sample.timestamp}>{formatProbeTimestamp(sample.timestamp)}</time>
                 </Td>

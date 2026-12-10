@@ -1,5 +1,6 @@
 import type { CertificateInfo } from "@app/client";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, test, vi } from "vitest";
 import { FulcioCertificates } from "./FulcioCertificates";
 
@@ -36,8 +37,8 @@ describe("FulcioCertificates", () => {
 
       const list = screen.getByRole("list");
       expect(within(list).getAllByRole("listitem")).toHaveLength(3);
-      expect(within(list).getByText("Root certificate")).toBeInTheDocument();
-      expect(within(list).getByText("Intermediate certificate")).toBeInTheDocument();
+      expect(within(list).getByText("Root CA")).toBeInTheDocument();
+      expect(within(list).getByText("Intermediate CA")).toBeInTheDocument();
       expect(within(list).getByText("Leaf certificate")).toBeInTheDocument();
       expect(within(list).getAllByText(/Active · .* left/)).toHaveLength(3);
       expect(screen.queryByText("tsa.pem")).not.toBeInTheDocument();
@@ -56,7 +57,27 @@ describe("FulcioCertificates", () => {
     } as unknown as CertificateInfo;
     render(<FulcioCertificates isFetching={false} certificates={[legacy, legacy]} />);
     expect(screen.getAllByText("Certificate")).toHaveLength(2);
-    expect(screen.queryByText("Root certificate")).not.toBeInTheDocument();
+    expect(screen.queryByText("Root CA")).not.toBeInTheDocument();
+  });
+
+  test("reveals certificate identity, issuer and validity without exposing PEM", async () => {
+    const user = userEvent.setup();
+    render(
+      <FulcioCertificates
+        isFetching={false}
+        certificates={[{ ...certificate, validForStart: "2026-01-01T00:00:00Z", validForEnd: "2029-01-01T00:00:00Z" }]}
+      />,
+    );
+
+    const disclosure = screen.getByText("Certificate details for fulcio.crt.pem").closest("details");
+    expect(disclosure).not.toHaveAttribute("open");
+    await user.click(screen.getByText("Certificate details for fulcio.crt.pem"));
+    expect(disclosure).toHaveAttribute("open");
+    expect(within(disclosure!).getAllByText("CN=Fulcio")).toHaveLength(2);
+    expect(within(disclosure!).getByText("Issuer")).toBeInTheDocument();
+    expect(within(disclosure!).getByText("2026-01-01T00:00:00Z")).toBeInTheDocument();
+    expect(within(disclosure!).getByText("2029-01-01T00:00:00Z")).toBeInTheDocument();
+    expect(within(disclosure!).queryByText("certificate")).not.toBeInTheDocument();
   });
 
   test.each([

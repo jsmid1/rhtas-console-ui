@@ -36,6 +36,18 @@ const samples: ProbeSample[] = [
 describe("ServiceProbeHistory", () => {
   afterEach(() => vi.restoreAllMocks());
 
+  test.each([
+    { name: "loading", props: { isFetching: true }, title: "Probe history" },
+    { name: "empty", props: { samples: [] }, title: "Probe history" },
+    { name: "error", props: { fetchError: new Error("offline") }, title: "Probe history" },
+    { name: "loaded", props: { samples, windowSeconds: 3600 }, title: "Probe history · last 1h" },
+  ])("uses the shared section heading in the $name state", ({ props, title }) => {
+    render(<ServiceProbeHistory serviceName="Fulcio" {...props} />);
+    expect(screen.getByRole("heading", { name: title, level: 4 })).toHaveClass(
+      "system-health-service-detail__section-title",
+    );
+  });
+
   test("shows real observations in time-ordered buckets and preserves accessible details", () => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-06-30T09:18:02Z"));
     const { container } = render(

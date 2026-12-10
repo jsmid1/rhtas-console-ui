@@ -190,6 +190,19 @@ describe("SystemHealth", () => {
     expect(within(drawer).getAllByText("HTTP probe").length).toBeGreaterThan(0);
   });
 
+  test("passes the configured health runbook to the selected service drawer", async () => {
+    const user = userEvent.setup();
+    setQueryState({}, { ...healthyResponse, runbookUrl: "https://docs.example.com/health" });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Service details" })).getByRole("link", {
+        name: "Open runbook",
+      }),
+    ).toHaveAttribute("href", "https://docs.example.com/health");
+  });
+
   test("shows trust target certificates only for Fulcio without inventing checks or actions", async () => {
     const user = userEvent.setup();
     setTrustQueryState({ certificates: trustTargetCertificatesMock });
@@ -197,7 +210,7 @@ describe("SystemHealth", () => {
 
     await user.click(screen.getByRole("button", { name: /^Fulcio status: / }));
     let drawer = screen.getByRole("dialog", { name: "Service details" });
-    expect(within(drawer).getByRole("heading", { name: "Trusted Fulcio certificates" })).toBeInTheDocument();
+    expect(within(drawer).getByRole("heading", { name: "Certificate chain" })).toBeInTheDocument();
     expect(within(drawer).getByText("fulcio_v1.crt.pem")).toBeInTheDocument();
     expect(within(drawer).queryByText("CT log inclusion")).not.toBeInTheDocument();
     expect(within(drawer).queryByText("Failing checks")).not.toBeInTheDocument();
@@ -208,7 +221,7 @@ describe("SystemHealth", () => {
     await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
     await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
     drawer = screen.getByRole("dialog", { name: "Service details" });
-    expect(within(drawer).queryByRole("heading", { name: "Trusted Fulcio certificates" })).not.toBeInTheDocument();
+    expect(within(drawer).queryByRole("heading", { name: "Certificate chain" })).not.toBeInTheDocument();
   });
 
   test("closes the service-detail drawer from the close button", async () => {

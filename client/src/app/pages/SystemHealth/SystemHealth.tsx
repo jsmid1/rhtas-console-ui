@@ -142,6 +142,7 @@ export const SystemHealth: React.FC = () => {
       certificates={certificates?.data}
       isFetchingCertificates={isFetchingCertificates}
       certificatesError={certificatesFetchError}
+      runbookUrl={data?.runbookUrl}
     >
       <>
         <DocumentMetadata title="System Health" />

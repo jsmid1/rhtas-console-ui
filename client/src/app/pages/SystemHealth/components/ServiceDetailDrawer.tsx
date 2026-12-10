@@ -2,6 +2,7 @@ import type { CertificateInfo, ProbeSample, ServiceHealth } from "@app/client";
 import { PageDrawerContent } from "@app/components/PageDrawerContext";
 import {
   Alert,
+  Button,
   EmptyState,
   EmptyStateBody,
   EmptyStateVariant,
@@ -44,6 +45,7 @@ interface ServiceDetailDrawerProps {
   certificates?: CertificateInfo[];
   isFetchingCertificates?: boolean;
   certificatesError?: unknown;
+  runbookUrl?: string | null;
 }
 
 const serviceImpact: Record<ServiceDetailInfo["id"], string> = {
@@ -59,6 +61,15 @@ const isSafeEndpointUrl = (url: string) => {
   try {
     const { protocol } = new URL(url);
     return protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
+const isSafeRunbookUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
   } catch {
     return false;
   }
@@ -99,6 +110,7 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   certificates,
   isFetchingCertificates = false,
   certificatesError,
+  runbookUrl,
 }) => {
   const statusSummary = service ? serviceStatusSummary(service) : undefined;
   const drawerPanelContentProps = useMemo<Partial<DrawerPanelContentProps>>(
@@ -182,6 +194,16 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                   {statusSummary}
                 </Alert>
               )}
+              {service.details?.operatorConditionReason && service.status !== "healthy" && (
+                <StackItem>
+                  <span className="system-health-service-detail__condition-reason">
+                    Operator condition: {service.details.operatorConditionReason}
+                    {service.details.operatorConditionLastTransitionTime &&
+                      Number.isFinite(Date.parse(service.details.operatorConditionLastTransitionTime)) &&
+                      ` · Changed ${formatRelativeTime(service.details.operatorConditionLastTransitionTime)}`}
+                  </span>
+                </StackItem>
+              )}
               {service.details?.endpointUrl && isSafeEndpointUrl(service.details.endpointUrl) && (
                 <StackItem>
                   <section aria-labelledby="service-detail-endpoint">
@@ -213,6 +235,13 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                     isFetching={isFetchingCertificates}
                     fetchError={certificatesError}
                   />
+                </StackItem>
+              )}
+              {runbookUrl && isSafeRunbookUrl(runbookUrl) && (
+                <StackItem>
+                  <Button component="a" href={runbookUrl} target="_blank" rel="noopener noreferrer" variant="link">
+                    Open runbook
+                  </Button>
                 </StackItem>
               )}
             </>
