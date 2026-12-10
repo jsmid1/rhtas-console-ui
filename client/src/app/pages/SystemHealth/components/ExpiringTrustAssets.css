@@ -1,0 +1,30 @@
+.expiring-trust-assets__content.pf-v6-l-stack {
+  gap: var(--pf-t--global--spacer--sm);
+}
+
+.expiring-trust-assets__list {
+  max-height: 13.5rem;
+  overflow-y: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.expiring-trust-assets__list:focus-visible {
+  outline: var(--pf-t--global--border--width--strong) solid var(--pf-t--global--border--color--clicked);
+  outline-offset: 2px;
+}
+
+.expiring-trust-assets__item {
+  padding: var(--pf-t--global--spacer--sm) 0;
+}
+
+.expiring-trust-assets__item + .expiring-trust-assets__item {
+  border-top: 1px solid var(--pf-t--global--border--color--default);
+}
+
+.expiring-trust-assets__identity {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

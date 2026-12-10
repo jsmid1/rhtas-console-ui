@@ -1,5 +1,6 @@
 import type { CertificateInfo, MetadataInfoResponse } from "@app/client";
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { trustMetadataInfoMock } from "@app/queries/mocks/trust.mock";
 import { describe, expect, test, vi } from "vitest";
 import {
@@ -192,7 +193,24 @@ describe("ExpiringTrustAssets", () => {
     vi.useRealTimers();
   });
 
-  test("hides the renewal runbook when every trust asset is active", () => {
+  test("keeps a long asset list keyboard-focusable and retains every entry and the runbook", async () => {
+    const user = userEvent.setup();
+    const manyCertificates = Array.from({ length: 6 }, (_, index) =>
+      certificate({ target: `certificate-${index}.pem`, serialNumber: String(index) }),
+    );
+    render(<ExpiringTrustAssets {...defaultProps} certificates={manyCertificates} metadataInfo={{ data: {} }} />);
+
+    const list = screen.getByRole("list", { name: "Expiring trust assets" });
+    expect(list).toHaveClass("expiring-trust-assets__list");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(6);
+    expect(within(list).getByText("certificate-5.pem")).toBeInTheDocument();
+    const runbook = screen.getByRole("link", { name: "Renewal runbook →" });
+    expect(list.closest(".expiring-trust-assets__content")).toContainElement(runbook);
+    await user.tab();
+    expect(list).toHaveFocus();
+  });
+
+  test("shows the renewal runbook when every trust asset is active", () => {
     render(
       <ExpiringTrustAssets
         {...defaultProps}
@@ -210,7 +228,7 @@ describe("ExpiringTrustAssets", () => {
 
     expect(screen.getByText("fulcio.pem")).toBeInTheDocument();
     expect(screen.getByText("TUF root metadata")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Renewal runbook →" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
   });
 
   test("shows loading and complete no-warning states", () => {
@@ -224,11 +242,12 @@ describe("ExpiringTrustAssets", () => {
       />,
     );
     expect(screen.getByRole("progressbar", { name: "Loading expiry warnings" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
 
     rerender(<ExpiringTrustAssets {...defaultProps} certificates={[]} metadataInfo={{ data: {} }} />);
     expect(screen.getByText("No expiry warnings")).toBeInTheDocument();
     expect(screen.getByText("No trust assets with expiry information are currently available.")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Renewal runbook →" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
   });
 
   test("preserves available warnings when one source fails", () => {
@@ -242,6 +261,7 @@ describe("ExpiringTrustAssets", () => {
 
     expect(screen.getByText("Some expiry information unavailable")).toBeInTheDocument();
     expect(screen.getByText("fulcio.pem")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
     expect(screen.queryByText("No expiry warnings")).not.toBeInTheDocument();
   });
 
@@ -257,6 +277,7 @@ describe("ExpiringTrustAssets", () => {
 
     expect(screen.getByText("Some expiry information unavailable")).toBeInTheDocument();
     expect(screen.getByText("No expiry warnings found in available data.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
     expect(screen.queryByText("No expiry warnings")).not.toBeInTheDocument();
   });
 
@@ -272,6 +293,7 @@ describe("ExpiringTrustAssets", () => {
     );
 
     expect(screen.getByText("Unable to load expiry warnings")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
   });
 
   test("keeps cached warnings visible after a failed background refresh", () => {
@@ -285,6 +307,7 @@ describe("ExpiringTrustAssets", () => {
 
     expect(screen.getByText("Unable to refresh expiry information")).toBeInTheDocument();
     expect(screen.getByText("Showing the last available trust data.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Renewal runbook →" })).toBeVisible();
     expect(screen.getByText("fulcio.pem")).toBeInTheDocument();
     expect(screen.getByText("TUF timestamp metadata")).toBeInTheDocument();
     expect(screen.queryByText("Unable to load expiry warnings")).not.toBeInTheDocument();
