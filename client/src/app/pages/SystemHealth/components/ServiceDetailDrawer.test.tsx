@@ -174,6 +174,65 @@ describe("ServiceDetailDrawer", () => {
     expect(screen.getByText("Fulcio is down")).toBeInTheDocument();
   });
 
+  test("explains a component condition and provides a configured HTTPS runbook", () => {
+    const service = {
+      ...unhealthyService,
+      details: {
+        ...unhealthyService.details!,
+        operatorConditionReason: "DeploymentUnavailable",
+        operatorConditionLastTransitionTime: "2026-03-18T10:00:00Z",
+      },
+    };
+    render(
+      <ServiceDetailDrawer
+        service={service}
+        isExpanded
+        onClose={() => undefined}
+        runbookUrl="https://docs.example.com/health"
+      >
+        <button type="button">Main content</button>
+      </ServiceDetailDrawer>,
+    );
+
+    expect(screen.getByText(/Operator condition: DeploymentUnavailable · Changed/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Open runbook" })).toHaveAttribute(
+      "href",
+      "https://docs.example.com/health",
+    );
+    expect(screen.getByRole("link", { name: "Open runbook" })).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  test.each(["2099-01-01T00:00:00Z", "not-a-timestamp"])(
+    "does not present %s as a past observation or condition change",
+    (timestamp) => {
+      renderDrawer({
+        ...unhealthyService,
+        details: {
+          ...unhealthyService.details!,
+          lastSuccessfulProbe: timestamp,
+          operatorConditionReason: "DeploymentUnavailable",
+          operatorConditionLastTransitionTime: timestamp,
+        },
+      });
+
+      expect(screen.getByText(/Operator condition: DeploymentUnavailable/)).toBeInTheDocument();
+      expect(screen.queryByText(/Last observed healthy/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Changed (in|unknown)/)).not.toBeInTheDocument();
+    },
+  );
+
+  test.each(["http://docs.example.com/health", "javascript:alert(1)", "https://user:pass@docs.example.com"])(
+    "omits an unsafe runbook URL %s",
+    (runbookUrl) => {
+      render(
+        <ServiceDetailDrawer service={healthyService} isExpanded onClose={() => undefined} runbookUrl={runbookUrl}>
+          <button type="button">Main content</button>
+        </ServiceDetailDrawer>,
+      );
+      expect(screen.queryByRole("link", { name: "Open runbook" })).not.toBeInTheDocument();
+    },
+  );
+
   test.each(["ctlog", "trillian"] as const)(
     "describes condition-derived %s observations without implying an HTTP probe",
     (id) => {
@@ -200,6 +259,32 @@ describe("ServiceDetailDrawer", () => {
 
     expect(screen.getByText("CT log status unavailable")).toBeInTheDocument();
     expect(screen.getByText("The service health could not be determined from the available data.")).toBeInTheDocument();
+  });
+
+  test("renders probe history inside the service detail drawer", () => {
+    render(
+      <ServiceDetailDrawer
+        service={healthyService}
+        isExpanded
+        onClose={() => undefined}
+        history={[
+          {
+            timestamp: "2026-03-18T12:00:00Z",
+            status: "healthy",
+            success: true,
+            latencyMs: 41.2,
+            httpStatusCode: 200,
+            source: "http",
+            error: null,
+          },
+        ]}
+      >
+        <button type="button">Main content</button>
+      </ServiceDetailDrawer>,
+    );
+
+    expect(screen.getByRole("grid", { name: "Rekor probe history" })).toBeInTheDocument();
+    expect(screen.getByText("41ms")).toBeInTheDocument();
   });
 
   test("closes from the close button", async () => {

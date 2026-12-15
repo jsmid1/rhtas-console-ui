@@ -61,6 +61,10 @@ describe("ExpiringTrustAssets", () => {
     const now = Date.parse("2026-11-03T10:00:00Z");
 
     expect(formatTimeRemaining("2026-12-01T10:00:00Z", "expiring", now)).toBe("28 days");
+    expect(formatTimeRemaining("2026-11-04T09:59:00Z", "expiring", now)).toBe("24h");
+    expect(formatTimeRemaining("2026-11-03T20:00:00Z", "expiring", now)).toBe("10h");
+    expect(formatTimeRemaining("2026-11-03T10:45:00Z", "expiring", now)).toBe("45m");
+    expect(formatTimeRemaining("2026-11-03T10:00:30Z", "expiring", now)).toBe("1m");
     expect(formatTimeRemaining("2027-12-01T10:00:00Z", "expiring", now)).toBe("1y 28d");
     expect(formatTimeRemaining("2026-11-02T10:00:00Z", "expiring", now)).toBe("Expired");
     expect(formatTimeRemaining(undefined, "expiring", now)).toBe("Expiring");
@@ -161,6 +165,16 @@ describe("ExpiringTrustAssets", () => {
       "root certificate · serial 1111",
       "intermediate certificate · serial 2222",
     ]);
+  });
+
+  test("handles older certificate responses with missing role and serial without duplicate keys", () => {
+    const legacy = certificate({ role: undefined, serialNumber: undefined, chainIndex: undefined });
+    const assets = getExpiringTrustAssets([legacy, legacy], undefined, Date.parse("2026-11-03T10:00:00Z"));
+
+    expect(assets).toHaveLength(2);
+    expect(assets[0].id).not.toBe(assets[1].id);
+    expect(assets[0].description).toBeUndefined();
+    expect(assets[1].description).toBeUndefined();
   });
 
   test("shows expired count, asset identity, expiry date, and urgency", () => {

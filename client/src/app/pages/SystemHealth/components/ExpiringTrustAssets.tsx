@@ -92,7 +92,13 @@ export const getExpiringTrustAssets = (
           certificate.subject,
         ].join("-"),
         name: certificate.target,
-        description: `${certificate.role} certificate · serial ${certificate.serialNumber}`,
+        description:
+          [
+            certificate.role && certificate.role !== "unknown" ? `${certificate.role} certificate` : undefined,
+            certificate.serialNumber ? `serial ${certificate.serialNumber}` : undefined,
+          ]
+            .filter(Boolean)
+            .join(" · ") || undefined,
         status,
         expires: certificate.certExpiration,
       },
@@ -115,11 +121,17 @@ export const getExpiringTrustAssets = (
     ];
   });
 
-  return [...certificateAssets, ...metadataAssets].sort((first, second) => {
+  const sorted = [...certificateAssets, ...metadataAssets].sort((first, second) => {
     const statusOrder = { expired: 0, expiring: 1, active: 2 };
     if (first.status !== second.status) return statusOrder[first.status] - statusOrder[second.status];
     const expirationDifference = expirationTimestamp(first.expires) - expirationTimestamp(second.expires);
     return expirationDifference || first.name.localeCompare(second.name);
+  });
+  const occurrences = new Map<string, number>();
+  return sorted.map((asset) => {
+    const occurrence = occurrences.get(asset.id) ?? 0;
+    occurrences.set(asset.id, occurrence + 1);
+    return occurrence === 0 ? asset : { ...asset, id: `${asset.id}-duplicate-${occurrence}` };
   });
 };
 
@@ -136,16 +148,21 @@ export const formatTimeRemaining = (
   const remainingMilliseconds = expiration - now;
   if (remainingMilliseconds <= 0) return "Expired";
 
+  if (remainingMilliseconds < 60 * 60 * 1000) {
+    const minutes = Math.ceil(remainingMilliseconds / (60 * 1000));
+    return `${minutes}m`;
+  }
+  if (remainingMilliseconds < 24 * 60 * 60 * 1000) {
+    return `${Math.ceil(remainingMilliseconds / (60 * 60 * 1000))}h`;
+  }
+
   const remainingDays = Math.ceil(remainingMilliseconds / (24 * 60 * 60 * 1000));
   if (remainingDays >= 365) {
     const years = Math.floor(remainingDays / 365);
     const days = remainingDays % 365;
     return days > 0 ? `${years}y ${days}d` : `${years}y`;
   }
-  if (remainingDays >= 1) return `${remainingDays} ${remainingDays === 1 ? "day" : "days"}`;
-
-  const remainingHours = Math.max(1, Math.ceil(remainingMilliseconds / (60 * 60 * 1000)));
-  return `${remainingHours}h`;
+  return `${remainingDays} ${remainingDays === 1 ? "day" : "days"}`;
 };
 
 const expiryDescription = (asset: ExpiringTrustAsset, now = Date.now()) => {

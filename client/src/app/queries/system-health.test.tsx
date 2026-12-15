@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { systemHealthMock } from "./mocks/system-health";
+import { systemHealthHistoryMock, systemHealthMock } from "./mocks/system-health";
 
 const { mockUseMockableQuery } = vi.hoisted(() => ({
   mockUseMockableQuery: vi.fn(),
@@ -18,7 +18,12 @@ vi.mock("./helpers", () => ({
   useMockableQuery: mockUseMockableQuery,
 }));
 
-import { SYSTEM_HEALTH_REFETCH_INTERVAL, SystemHealthKey, useFetchSystemHealth } from "./system-health";
+import {
+  SYSTEM_HEALTH_REFETCH_INTERVAL,
+  SystemHealthKey,
+  useFetchSystemHealth,
+  useFetchSystemHealthHistory,
+} from "./system-health";
 
 describe("useFetchSystemHealth", () => {
   beforeEach(() => {
@@ -43,5 +48,14 @@ describe("useFetchSystemHealth", () => {
       systemHealthMock,
     );
     expect(SYSTEM_HEALTH_REFETCH_INTERVAL).toBe(60_000);
+  });
+
+  test.each([true, false])("polls history only when the drawer is enabled: %s", (enabled) => {
+    renderHook(() => useFetchSystemHealthHistory({ enabled }));
+
+    expect(mockUseMockableQuery).toHaveBeenCalledWith(
+      expect.objectContaining({ queryKey: [...SystemHealthKey, "history"], enabled, refetchInterval: 60_000 }),
+      systemHealthHistoryMock,
+    );
   });
 });

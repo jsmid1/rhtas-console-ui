@@ -1,9 +1,15 @@
-import type { ServiceHealth, SystemHealthResponse } from "@app/client";
+import type { ProbeSample, ServiceHealth, SystemHealthResponse } from "@app/client";
 
-const healthyService = (name: ServiceHealth["name"], probed: boolean, latencyP95Ms?: number): ServiceHealth => ({
+const healthyService = (
+  name: ServiceHealth["name"],
+  probed: boolean,
+  latencyP95Ms?: number,
+  endpointUrl?: string,
+): ServiceHealth => ({
   name,
   status: "healthy",
   probed,
+  endpointUrl: endpointUrl ?? null,
   latencyP95Ms,
   errorRate: 0,
   uptimePercentage: 100,
@@ -21,12 +27,12 @@ export const systemHealthMock: SystemHealthResponse = {
   tsaStatus: "healthy",
   tufStatus: "healthy",
   services: [
-    healthyService("rekor", true, 210),
-    healthyService("fulcio", true, 92),
+    healthyService("rekor", true, 210, "https://rekor.example.test"),
+    healthyService("fulcio", true, 92, "https://fulcio.example.test"),
     healthyService("ctlog", false),
     healthyService("trillian", false),
-    healthyService("tsa", true, 304),
-    healthyService("tuf", true, 110),
+    healthyService("tsa", true, 304, "https://tsa.example.test/api/v1/timestamp"),
+    healthyService("tuf", true, 110, "https://tuf.example.test"),
   ],
   // Monitoring not configured: no counts, nothing invented.
   metrics: {
@@ -89,4 +95,63 @@ export const systemHealthMetricsAvailableMock: SystemHealthResponse = {
       timestampsIssued: null,
     },
   },
+};
+
+const probeSample = (
+  timestamp: string,
+  status: ProbeSample["status"],
+  source: ProbeSample["source"],
+  latencyMs?: number | null,
+  httpStatusCode?: number | null,
+  error?: string | null,
+): ProbeSample => ({
+  timestamp,
+  status,
+  success: status === "healthy",
+  latencyMs: latencyMs ?? null,
+  httpStatusCode: httpStatusCode ?? null,
+  source,
+  error: error ?? null,
+});
+
+const serviceHistory = (name: ServiceHealth["name"], samples: ProbeSample[]): ServiceHealth => {
+  const service = systemHealthMock.services.find((candidate) => candidate.name === name);
+  if (!service) throw new Error(`Unknown service: ${name}`);
+  return { ...service, probeHistory: samples };
+};
+
+export const systemHealthHistoryMock: SystemHealthResponse = {
+  ...systemHealthMock,
+  services: [
+    serviceHistory("rekor", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "http", 208, 200),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "http", 214, 200),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "http", 202, 200),
+    ]),
+    serviceHistory("fulcio", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "http", 90, 200),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "http", 94, 200),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "http", 88, 200),
+    ]),
+    serviceHistory("ctlog", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "condition"),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "condition"),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "condition"),
+    ]),
+    serviceHistory("trillian", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "condition"),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "condition"),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "condition"),
+    ]),
+    serviceHistory("tsa", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "http", 300, 200),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "http", 308, 200),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "http", 296, 200),
+    ]),
+    serviceHistory("tuf", [
+      probeSample("2026-06-30T09:18:02Z", "healthy", "http", 108, 200),
+      probeSample("2026-06-30T09:17:32Z", "healthy", "http", 112, 200),
+      probeSample("2026-06-30T09:17:02Z", "healthy", "http", 104, 200),
+    ]),
+  ],
 };

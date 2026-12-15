@@ -26,3 +26,9 @@
   font-size: var(--pf-t--global--font--size--body--sm);
   overflow-wrap: anywhere;
 }
+
+.system-health-service-detail__condition-reason {
+  color: var(--pf-t--global--text--color--subtle);
+  font-size: var(--pf-t--global--font--size--body--sm);
+  overflow-wrap: anywhere;
+}

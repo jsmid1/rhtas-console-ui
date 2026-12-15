@@ -1,0 +1,91 @@
+.fulcio-certificates__description {
+  display: block;
+  color: var(--pf-t--global--text--color--subtle);
+  margin-top: var(--pf-t--global--spacer--xs);
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.fulcio-certificates__list {
+  list-style: none;
+  margin: var(--pf-t--global--spacer--xs) 0 0;
+  padding: 0 var(--pf-t--global--spacer--sm);
+  border-radius: var(--pf-t--global--border--radius--small);
+  background: var(--pf-t--global--background--color--secondary--default);
+}
+
+.fulcio-certificates__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--pf-t--global--spacer--sm);
+  list-style: none;
+  padding: var(--pf-t--global--spacer--xs) 0;
+  cursor: pointer;
+  font-size: var(--pf-t--global--font--size--body--sm);
+  line-height: var(--pf-t--global--font--line-height--body);
+}
+
+.fulcio-certificates__row::-webkit-details-marker {
+  display: none;
+}
+
+.fulcio-certificates__row:hover {
+  text-decoration: underline;
+}
+
+.fulcio-certificates__row:focus-visible,
+.fulcio-certificates__other > summary:focus-visible {
+  outline: 2px solid var(--pf-t--global--color--brand--default);
+  outline-offset: 2px;
+}
+
+.fulcio-certificates__item + .fulcio-certificates__item {
+  border-top: 1px solid var(--pf-t--global--border--color--default);
+}
+
+.fulcio-certificates__status {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.fulcio-certificates__status--success {
+  color: var(--pf-t--global--color--status--success--default);
+}
+
+.fulcio-certificates__status--warning {
+  color: var(--pf-t--global--color--status--warning--default);
+}
+
+.fulcio-certificates__status--danger {
+  color: var(--pf-t--global--color--status--danger--default);
+}
+
+.fulcio-certificates__status--muted {
+  color: var(--pf-t--global--text--color--subtle);
+}
+
+.fulcio-certificates__details {
+  font-size: var(--pf-t--global--font--size--body--sm);
+  overflow-wrap: anywhere;
+}
+
+.fulcio-certificates__details dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--pf-t--global--spacer--sm);
+  margin: 0 0 var(--pf-t--global--spacer--sm);
+}
+
+.fulcio-certificates__details dd {
+  margin: 0;
+}
+
+.fulcio-certificates__other {
+  margin-top: var(--pf-t--global--spacer--sm);
+  font-size: var(--pf-t--global--font--size--body--sm);
+}
+
+.fulcio-certificates__other > summary {
+  cursor: pointer;
+}

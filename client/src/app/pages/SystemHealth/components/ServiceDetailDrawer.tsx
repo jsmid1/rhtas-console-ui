@@ -1,7 +1,8 @@
-import type { ServiceHealth } from "@app/client";
+import type { CertificateInfo, ProbeSample, ServiceHealth } from "@app/client";
 import { PageDrawerContent } from "@app/components/PageDrawerContext";
 import {
   Alert,
+  Button,
   EmptyState,
   EmptyStateBody,
   EmptyStateVariant,
@@ -16,6 +17,8 @@ import {
 } from "@patternfly/react-core";
 import { useMemo } from "react";
 import { ExclamationCircleIcon } from "@patternfly/react-icons";
+import { ServiceProbeHistory } from "./ServiceProbeHistory";
+import { FulcioCertificates } from "./FulcioCertificates";
 import { StatusDot } from "./StatusDot";
 import { formatRelativeTime, statusLabel, statusToSeverity, type ServiceStatus } from "../utils";
 import "./ServiceDetailDrawer.css";
@@ -34,6 +37,15 @@ interface ServiceDetailDrawerProps {
   onClose: () => void;
   isLoading?: boolean;
   fetchError?: unknown;
+  history?: ProbeSample[];
+  historyUpdatedAt?: string | null;
+  historyWindowSeconds?: number;
+  isFetchingHistory?: boolean;
+  historyError?: unknown;
+  certificates?: CertificateInfo[];
+  isFetchingCertificates?: boolean;
+  certificatesError?: unknown;
+  runbookUrl?: string | null;
 }
 
 const serviceImpact: Record<ServiceDetailInfo["id"], string> = {
@@ -54,12 +66,26 @@ const isSafeEndpointUrl = (url: string) => {
   }
 };
 
+const isSafeRunbookUrl = (url: string) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
+};
+
+const isPastTimestamp = (value: string) => {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && timestamp <= Date.now();
+};
+
 const serviceStatusSummary = (service: ServiceDetailInfo) => {
   if (service.status === "healthy") return undefined;
 
   const details = service.details;
   const detailsSummary: string[] = [];
-  if (details?.lastSuccessfulProbe) {
+  if (details?.lastSuccessfulProbe && isPastTimestamp(details.lastSuccessfulProbe)) {
     detailsSummary.push(`Last observed healthy ${formatRelativeTime(details.lastSuccessfulProbe)}.`);
   }
   if (details?.consecutiveFailures) {
@@ -81,6 +107,15 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
   onClose,
   isLoading = false,
   fetchError,
+  history,
+  historyUpdatedAt,
+  historyWindowSeconds,
+  isFetchingHistory = false,
+  historyError,
+  certificates,
+  isFetchingCertificates = false,
+  certificatesError,
+  runbookUrl,
 }) => {
   const statusSummary = service ? serviceStatusSummary(service) : undefined;
   const drawerPanelContentProps = useMemo<Partial<DrawerPanelContentProps>>(
@@ -164,6 +199,16 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                   {statusSummary}
                 </Alert>
               )}
+              {service.details?.operatorConditionReason && service.status !== "healthy" && (
+                <StackItem>
+                  <span className="system-health-service-detail__condition-reason">
+                    Operator condition: {service.details.operatorConditionReason}
+                    {service.details.operatorConditionLastTransitionTime &&
+                      isPastTimestamp(service.details.operatorConditionLastTransitionTime) &&
+                      ` · Changed ${formatRelativeTime(service.details.operatorConditionLastTransitionTime)}`}
+                  </span>
+                </StackItem>
+              )}
               {service.details?.endpointUrl && isSafeEndpointUrl(service.details.endpointUrl) && (
                 <StackItem>
                   <section aria-labelledby="service-detail-endpoint">
@@ -176,6 +221,32 @@ export const ServiceDetailDrawer: React.FC<ServiceDetailDrawerProps> = ({
                     </Title>
                     <div className="system-health-service-detail__endpoint">{service.details.endpointUrl}</div>
                   </section>
+                </StackItem>
+              )}
+              <StackItem>
+                <ServiceProbeHistory
+                  serviceName={service.name}
+                  samples={history}
+                  updatedAt={historyUpdatedAt}
+                  windowSeconds={historyWindowSeconds}
+                  isFetching={isFetchingHistory}
+                  fetchError={historyError}
+                />
+              </StackItem>
+              {service.id === "fulcio" && (
+                <StackItem>
+                  <FulcioCertificates
+                    certificates={certificates}
+                    isFetching={isFetchingCertificates}
+                    fetchError={certificatesError}
+                  />
+                </StackItem>
+              )}
+              {runbookUrl && isSafeRunbookUrl(runbookUrl) && (
+                <StackItem>
+                  <Button component="a" href={runbookUrl} target="_blank" rel="noopener noreferrer" variant="link">
+                    Open runbook
+                  </Button>
                 </StackItem>
               )}
             </>

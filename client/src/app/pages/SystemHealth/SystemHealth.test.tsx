@@ -1,6 +1,11 @@
 import { AxiosError } from "axios";
 import type { Error as ApiError, ServiceHealth, SystemHealthResponse } from "@app/client";
-import { systemHealthMetricsAvailableMock, systemHealthMock } from "@app/queries/mocks/system-health";
+import {
+  systemHealthHistoryMock,
+  systemHealthMetricsAvailableMock,
+  systemHealthMock,
+} from "@app/queries/mocks/system-health";
+import { trustTargetCertificatesMock } from "@app/queries/mocks/trust.mock";
 import { act, fireEvent, render as rtlRender, screen, within } from "@testing-library/react";
 import { PageContentWithDrawerProvider } from "@app/components/PageDrawerContext";
 import userEvent from "@testing-library/user-event";
@@ -16,9 +21,11 @@ vi.mock("@app/components/DocumentMetadata", () => ({
 const mockRefetch = vi.fn();
 const mockRefetchCertificates = vi.fn();
 const mockRefetchMetadata = vi.fn();
+const mockRefetchHistory = vi.fn();
 
 vi.mock("@app/queries/system-health", () => ({
   useFetchSystemHealth: vi.fn(),
+  useFetchSystemHealthHistory: vi.fn(),
 }));
 
 vi.mock("@app/queries/trust", () => ({
@@ -26,10 +33,11 @@ vi.mock("@app/queries/trust", () => ({
   useFetchTrustTargetCertificates: vi.fn(),
 }));
 
-import { useFetchSystemHealth } from "@app/queries/system-health";
+import { useFetchSystemHealth, useFetchSystemHealthHistory } from "@app/queries/system-health";
 import { useFetchTrustMetadataInfo, useFetchTrustTargetCertificates } from "@app/queries/trust";
 
 const mockUseFetchSystemHealth = vi.mocked(useFetchSystemHealth);
+const mockUseFetchSystemHealthHistory = vi.mocked(useFetchSystemHealthHistory);
 const mockUseFetchTrustMetadataInfo = vi.mocked(useFetchTrustMetadataInfo);
 const mockUseFetchTrustTargetCertificates = vi.mocked(useFetchTrustTargetCertificates);
 
@@ -59,6 +67,20 @@ const setQueryState = (
   } as ReturnType<typeof useFetchSystemHealth>);
 };
 
+const setHistoryQueryState = (
+  overrides: Partial<ReturnType<typeof useFetchSystemHealthHistory>> = {},
+  data: SystemHealthResponse | null | undefined = systemHealthHistoryMock,
+) => {
+  mockUseFetchSystemHealthHistory.mockReturnValue({
+    data,
+    isLoading: false,
+    isFetching: false,
+    error: null,
+    refetch: mockRefetchHistory,
+    ...overrides,
+  } as ReturnType<typeof useFetchSystemHealthHistory>);
+};
+
 const setTrustQueryState = (
   certificateOverrides: Partial<ReturnType<typeof useFetchTrustTargetCertificates>> = {},
   metadataOverrides: Partial<ReturnType<typeof useFetchTrustMetadataInfo>> = {},
@@ -85,6 +107,7 @@ describe("SystemHealth", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     setQueryState();
+    setHistoryQueryState();
     setTrustQueryState();
   });
 
@@ -144,11 +167,27 @@ describe("SystemHealth", () => {
 
     const drawer = screen.getByRole("dialog", { name: "Service details" });
     expect(within(drawer).getByRole("heading", { name: "Fulcio" })).toBeInTheDocument();
-    expect(within(drawer).getByText("Healthy")).toBeInTheDocument();
+    expect(within(drawer).getAllByText("Healthy").length).toBeGreaterThan(0);
     expect(within(drawer).queryByRole("heading", { name: "Failing checks" })).not.toBeInTheDocument();
     expect(within(drawer).queryByText("No failing checks")).not.toBeInTheDocument();
     expect(within(drawer).queryByRole("button", { name: "Probe details" })).not.toBeInTheDocument();
     expect(within(drawer).queryByText("Probe count")).not.toBeInTheDocument();
+  });
+
+  test.each([
+    ["Fulcio", "https://fulcio.example.test"],
+    ["Rekor", "https://rekor.example.test"],
+    ["TSA", "https://tsa.example.test/api/v1/timestamp"],
+    ["TUF", "https://tuf.example.test"],
+  ])("shows the mock public endpoint for %s in the drawer", async (serviceName, endpoint) => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: new RegExp(`^${serviceName} status: `) }));
+
+    const drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).getByRole("region", { name: "Endpoint" })).toHaveTextContent(endpoint);
+    expect(within(drawer).queryByRole("link", { name: endpoint })).not.toBeInTheDocument();
   });
 
   test("renders live signing metrics when Prometheus data is available", () => {
@@ -161,6 +200,53 @@ describe("SystemHealth", () => {
     expect(screen.queryByRole("heading", { name: "Signing activity · last 1h" })).not.toBeInTheDocument();
   });
 
+  test("loads probe history for the selected service", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+
+    const drawer = screen.getByRole("dialog", { name: "Service details" });
+    await user.click(within(drawer).getByText(/View probe observations/));
+    expect(within(drawer).getByRole("grid", { name: "Rekor probe history" })).toBeInTheDocument();
+    expect(within(drawer).getByText("208ms")).toBeInTheDocument();
+    expect(within(drawer).getAllByText("HTTP probe").length).toBeGreaterThan(0);
+  });
+
+  test("passes the configured health runbook to the selected service drawer", async () => {
+    const user = userEvent.setup();
+    setQueryState({}, { ...healthyResponse, runbookUrl: "https://docs.example.com/health" });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Service details" })).getByRole("link", {
+        name: "Open runbook",
+      }),
+    ).toHaveAttribute("href", "https://docs.example.com/health");
+  });
+
+  test("shows trust target certificates only for Fulcio without inventing checks or actions", async () => {
+    const user = userEvent.setup();
+    setTrustQueryState({ certificates: trustTargetCertificatesMock });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Fulcio status: / }));
+    let drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).getByRole("heading", { name: "Certificate chain" })).toBeInTheDocument();
+    expect(within(drawer).getByText("fulcio_v1.crt.pem")).toBeInTheDocument();
+    expect(within(drawer).queryByText("CT log inclusion")).not.toBeInTheDocument();
+    expect(within(drawer).queryByText("Failing checks")).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("button", { name: /Re-run probe|View logs|Open runbook/ }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    drawer = screen.getByRole("dialog", { name: "Service details" });
+    expect(within(drawer).queryByRole("heading", { name: "Certificate chain" })).not.toBeInTheDocument();
+  });
+
   test("closes the service-detail drawer from the close button", async () => {
     const user = userEvent.setup();
     render(<SystemHealth />);
@@ -169,6 +255,33 @@ describe("SystemHealth", () => {
     await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
 
     expect(screen.queryByRole("dialog", { name: "Service details" })).not.toBeInTheDocument();
+  });
+
+  test("does not keep the dashboard in a failed state after closing a drawer with stale history error", async () => {
+    const user = userEvent.setup();
+    setHistoryQueryState({ fetchError: new Error("history refresh failed") });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    expect(screen.getByText("Refresh failed")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
+
+    expect(screen.queryByText("Refresh failed")).not.toBeInTheDocument();
+    expect(screen.getByText("Dashboard online")).toBeInTheDocument();
+  });
+
+  test("does not keep Refresh disabled after closing a drawer with an in-flight history request", async () => {
+    const user = userEvent.setup();
+    setHistoryQueryState({ isFetching: true });
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    expect(screen.getByRole("button", { name: /Refresh/i })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Close drawer panel" }));
+
+    expect(screen.getByRole("button", { name: /Refresh/i })).toBeEnabled();
   });
 
   test("closes the service-detail drawer with Escape", async () => {
@@ -419,6 +532,20 @@ describe("SystemHealth", () => {
     expect(mockRefetch).toHaveBeenCalledOnce();
     expect(mockRefetchCertificates).toHaveBeenCalledOnce();
     expect(mockRefetchMetadata).toHaveBeenCalledOnce();
+    expect(mockRefetchHistory).not.toHaveBeenCalled();
+  });
+
+  test("refreshes active probe history when the drawer is open", async () => {
+    const user = userEvent.setup();
+    render(<SystemHealth />);
+
+    await user.click(screen.getByRole("button", { name: /^Rekor status: / }));
+    await user.click(screen.getByRole("button", { name: /Refresh/i }));
+
+    expect(mockRefetch).toHaveBeenCalledOnce();
+    expect(mockRefetchCertificates).toHaveBeenCalledOnce();
+    expect(mockRefetchMetadata).toHaveBeenCalledOnce();
+    expect(mockRefetchHistory).toHaveBeenCalledOnce();
   });
 
   test("keeps stale data visible during a background refresh", () => {

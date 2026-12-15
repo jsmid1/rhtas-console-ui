@@ -1,7 +1,7 @@
 import { DocumentMetadata } from "@app/components/DocumentMetadata";
 import { LoadingWrapper } from "@app/components/LoadingWrapper";
 import type { ServiceHealth } from "@app/client";
-import { useFetchSystemHealth } from "@app/queries/system-health";
+import { useFetchSystemHealth, useFetchSystemHealthHistory } from "@app/queries/system-health";
 import { useFetchTrustMetadataInfo, useFetchTrustTargetCertificates } from "@app/queries/trust";
 import {
   Alert,
@@ -103,15 +103,30 @@ export const SystemHealth: React.FC = () => {
     securesignStatus,
   );
   const securesignStatusReason = data?.securesignStatusReason ?? undefined;
-  const refreshFailed = Boolean(fetchError || certificatesFetchError || metadataFetchError);
-  const isRefreshing = isFetching || isFetchingCertificates || isFetchingMetadata;
-
-  const handleRefresh = () => {
-    void Promise.allSettled([refetch(), refetchCertificates(), refetchMetadata()]);
-  };
-
   const [selectedServiceName, setSelectedServiceName] = useState<string | null>(null);
   const selectedService = visibleServices.find(({ name }) => name === selectedServiceName) ?? null;
+  const {
+    data: historyData,
+    isLoading: isLoadingHistory,
+    isFetching: isFetchingHistory,
+    fetchError: historyError,
+    refetch: refetchHistory,
+  } = useFetchSystemHealthHistory({ enabled: selectedService !== null });
+  const selectedServiceHistory = historyData?.services?.find(
+    (service) => service.name === selectedService?.id,
+  )?.probeHistory;
+  const refreshFailed = Boolean(
+    fetchError || certificatesFetchError || metadataFetchError || (selectedService && historyError),
+  );
+  const isRefreshing = Boolean(
+    isFetching || isFetchingCertificates || isFetchingMetadata || (selectedService && isFetchingHistory),
+  );
+
+  const handleRefresh = () => {
+    const requests = [refetch(), refetchCertificates(), refetchMetadata()];
+    if (selectedService) requests.push(refetchHistory());
+    void Promise.allSettled(requests);
+  };
 
   return (
     <ServiceDetailDrawer
@@ -120,6 +135,15 @@ export const SystemHealth: React.FC = () => {
       onClose={() => setSelectedServiceName(null)}
       isLoading={isLoading}
       fetchError={fetchError}
+      history={selectedServiceHistory}
+      historyUpdatedAt={historyData?.updatedAt}
+      historyWindowSeconds={historyData?.windowSeconds}
+      isFetchingHistory={isLoadingHistory || isFetchingHistory}
+      historyError={historyError}
+      certificates={certificates?.data}
+      isFetchingCertificates={isFetchingCertificates}
+      certificatesError={certificatesFetchError}
+      runbookUrl={data?.runbookUrl}
     >
       <>
         <DocumentMetadata title="System Health" />
